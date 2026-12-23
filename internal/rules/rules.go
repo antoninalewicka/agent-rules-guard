@@ -3,6 +3,7 @@ package rules
 
 import (
 	"fmt"
+	"os"
 	"strings"
 )
 
@@ -44,4 +45,49 @@ func ParseSeverity(raw string) (Severity, error) {
 	default:
 		return "", fmt.Errorf("unknown severity %q (expected error, warning, or info)", raw)
 	}
+}
+
+// Document holds a loaded instruction file ready for rule checks.
+type Document struct {
+	Path    string
+	Content string
+	Lines   []string
+}
+
+// NewDocument builds a Document from a path and raw text content.
+func NewDocument(path, content string) Document {
+	normalized := strings.ReplaceAll(content, "\r\n", "\n")
+	return Document{
+		Path:    path,
+		Content: content,
+		Lines:   strings.Split(normalized, "\n"),
+	}
+}
+
+// LoadDocument reads a file from disk into a Document.
+func LoadDocument(path string) (Document, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return Document{}, err
+	}
+	return NewDocument(path, string(data)), nil
+}
+
+// Finding represents a single rule violation at a 1-based file location.
+type Finding struct {
+	RuleID   string   `json:"ruleId"`
+	Severity Severity `json:"severity"`
+	Message  string   `json:"message"`
+	Hint     string   `json:"hint,omitempty"`
+	File     string   `json:"file"`
+	Line     int      `json:"line,omitempty"`
+	Column   int      `json:"column,omitempty"`
+}
+
+// Rule inspects a single Document and returns any findings it detects.
+type Rule interface {
+	ID() string
+	Description() string
+	DefaultSeverity() Severity
+	Check(doc Document) []Finding
 }

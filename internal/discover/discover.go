@@ -2,6 +2,7 @@
 package discover
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -42,9 +43,15 @@ func IsAgentFile(path string) bool {
 }
 
 // Find returns a sorted, deduplicated list of files to scan across roots.
-// Directories are walked recursively for known agent instruction files.
-// Explicitly provided file paths are included as-is.
-func Find(roots []string) ([]string, error) {
+// Directories are walked recursively for known agent instruction files and
+// any extra glob patterns. Explicitly provided file paths are included as-is.
+func Find(roots []string, extraGlobs ...string) ([]string, error) {
+	for _, pattern := range extraGlobs {
+		if _, err := filepath.Match(pattern, ""); err != nil {
+			return nil, fmt.Errorf("invalid glob pattern %q: %w", pattern, err)
+		}
+	}
+
 	seen := make(map[string]struct{})
 	var results []string
 	add := func(p string) {
@@ -79,7 +86,7 @@ func Find(roots []string) ([]string, error) {
 			if relErr != nil {
 				return relErr
 			}
-			if IsAgentFile(rel) {
+			if IsAgentFile(rel) || matchesExtra(rel, extraGlobs) {
 				add(path)
 			}
 			return nil
@@ -91,4 +98,21 @@ func Find(roots []string) ([]string, error) {
 
 	slices.Sort(results)
 	return results, nil
+}
+
+func matchesExtra(rel string, patterns []string) bool {
+	slash := filepath.ToSlash(rel)
+	base := filepath.Base(slash)
+	for _, p := range patterns {
+		normalized := filepath.ToSlash(p)
+		if ok, _ := filepath.Match(normalized, slash); ok {
+			return true
+		}
+		if !strings.Contains(normalized, "/") {
+			if ok, _ := filepath.Match(normalized, base); ok {
+				return true
+			}
+		}
+	}
+	return false
 }

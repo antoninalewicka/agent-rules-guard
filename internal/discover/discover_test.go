@@ -95,3 +95,38 @@ func TestFindMissingPath(t *testing.T) {
 		t.Fatal("expected error for missing path, got nil")
 	}
 }
+
+func TestFindExtraGlobs(t *testing.T) {
+	tmp := t.TempDir()
+	for _, rel := range []string{"AGENTS.md", "prompts/review.txt", "nested/custom.rules", "notes.txt"} {
+		full := filepath.Join(tmp, rel)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte("ok\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, err := Find([]string{tmp}, "prompts/*.txt", "*.rules")
+	if err != nil {
+		t.Fatalf("Find() error = %v", err)
+	}
+
+	want := []string{
+		filepath.Join(tmp, "AGENTS.md"),
+		filepath.Join(tmp, "nested/custom.rules"),
+		filepath.Join(tmp, "prompts/review.txt"),
+	}
+	slices.Sort(want)
+
+	if !slices.Equal(got, want) {
+		t.Fatalf("Find() = %v, want %v", got, want)
+	}
+}
+
+func TestFindInvalidGlob(t *testing.T) {
+	if _, err := Find([]string{t.TempDir()}, "[bad"); err == nil {
+		t.Fatal("expected error for invalid glob pattern, got nil")
+	}
+}

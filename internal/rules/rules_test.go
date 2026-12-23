@@ -63,3 +63,48 @@ func TestLoadDocumentMissing(t *testing.T) {
 		t.Fatal("expected error for missing file, got nil")
 	}
 }
+
+type stubRule struct {
+	id       string
+	severity Severity
+	findings []Finding
+}
+
+func (s stubRule) ID() string                { return s.id }
+func (s stubRule) Description() string       { return "stub" }
+func (s stubRule) DefaultSeverity() Severity { return s.severity }
+func (s stubRule) Check(Document) []Finding  { return s.findings }
+
+func TestRunnerDefaultsAndSorting(t *testing.T) {
+	r1 := stubRule{
+		id:       "ARG002",
+		severity: SeverityError,
+		findings: []Finding{
+			{Line: 5, Column: 3, Message: "second"},
+			{Line: 2, Column: 10, Message: "col-10"},
+		},
+	}
+	r2 := stubRule{
+		id:       "ARG001",
+		severity: SeverityWarning,
+		findings: []Finding{
+			{Line: 2, Column: 1, Message: "first"},
+		},
+	}
+
+	runner := NewRunner(r1, r2)
+	if len(runner.Rules()) != 2 {
+		t.Fatalf("Rules() len = %d, want 2", len(runner.Rules()))
+	}
+
+	got := runner.Run(NewDocument("AGENTS.md", "hello\n"))
+	if len(got) != 3 {
+		t.Fatalf("Run() len = %d, want 3", len(got))
+	}
+	if got[0].RuleID != "ARG001" || got[0].Severity != SeverityWarning || got[0].File != "AGENTS.md" {
+		t.Errorf("got[0] = %+v, want ARG001 warning in AGENTS.md", got[0])
+	}
+	if got[1].Line != 2 || got[1].Column != 10 || got[2].Line != 5 {
+		t.Errorf("findings not sorted deterministically: %+v", got)
+	}
+}

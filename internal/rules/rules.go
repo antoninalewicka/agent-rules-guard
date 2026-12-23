@@ -2,8 +2,10 @@
 package rules
 
 import (
+	"cmp"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -90,4 +92,50 @@ type Rule interface {
 	Description() string
 	DefaultSeverity() Severity
 	Check(doc Document) []Finding
+}
+
+// Runner executes a set of rules against instruction documents.
+type Runner struct {
+	rules []Rule
+}
+
+// NewRunner creates a Runner with the provided rules.
+func NewRunner(rules ...Rule) *Runner {
+	return &Runner{rules: append([]Rule(nil), rules...)}
+}
+
+// Rules returns a copy of the registered rules.
+func (r *Runner) Rules() []Rule {
+	return append([]Rule(nil), r.rules...)
+}
+
+// Run executes all registered rules on doc and returns deterministically sorted findings.
+func (r *Runner) Run(doc Document) []Finding {
+	var out []Finding
+	for _, rule := range r.rules {
+		for _, f := range rule.Check(doc) {
+			if f.RuleID == "" {
+				f.RuleID = rule.ID()
+			}
+			if f.Severity == "" {
+				f.Severity = rule.DefaultSeverity()
+			}
+			if f.File == "" {
+				f.File = doc.Path
+			}
+			out = append(out, f)
+		}
+	}
+
+	slices.SortFunc(out, func(a, b Finding) int {
+		return cmp.Or(
+			cmp.Compare(a.File, b.File),
+			cmp.Compare(a.Line, b.Line),
+			cmp.Compare(a.Column, b.Column),
+			cmp.Compare(a.RuleID, b.RuleID),
+			cmp.Compare(a.Message, b.Message),
+		)
+	})
+
+	return out
 }

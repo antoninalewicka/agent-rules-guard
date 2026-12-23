@@ -1,0 +1,17 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "schedule": ["before 6am on monday"],
+  "pre-commit": {
+    "enabled": true
+  },
+  "postUpdateOptions": ["gomodTidy"],
+  "packageRules": [
+    {
+      "groupName": "all non-major dependencies",
+      "matchManagers": ["gomod", "github-actions", "pre-commit"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "commitMessagePrefix": "chore(deps):"
+    }
+  ]
+}

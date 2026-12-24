@@ -127,7 +127,37 @@ func (r *Runner) Run(doc Document) []Finding {
 		}
 	}
 
-	slices.SortFunc(out, func(a, b Finding) int {
+	sortFindings(out)
+	return out
+}
+
+// RunPaths loads each file from disk, runs all rules, and returns sorted findings.
+func (r *Runner) RunPaths(paths []string) ([]Finding, error) {
+	var all []Finding
+	for _, p := range paths {
+		doc, err := LoadDocument(p)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, r.Run(doc)...)
+	}
+	sortFindings(all)
+	return all, nil
+}
+
+// HasFindingsAtOrAbove reports whether any finding meets or exceeds threshold.
+func HasFindingsAtOrAbove(findings []Finding, threshold Severity) bool {
+	minRank := threshold.Rank()
+	for _, f := range findings {
+		if f.Severity.Rank() >= minRank {
+			return true
+		}
+	}
+	return false
+}
+
+func sortFindings(findings []Finding) {
+	slices.SortFunc(findings, func(a, b Finding) int {
 		return cmp.Or(
 			cmp.Compare(a.File, b.File),
 			cmp.Compare(a.Line, b.Line),
@@ -136,6 +166,4 @@ func (r *Runner) Run(doc Document) []Finding {
 			cmp.Compare(a.Message, b.Message),
 		)
 	})
-
-	return out
 }

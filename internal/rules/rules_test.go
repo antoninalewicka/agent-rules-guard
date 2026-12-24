@@ -108,3 +108,38 @@ func TestRunnerDefaultsAndSorting(t *testing.T) {
 		t.Errorf("findings not sorted deterministically: %+v", got)
 	}
 }
+
+func TestRunnerRunPaths(t *testing.T) {
+	tmp := t.TempDir()
+	bPath := filepath.Join(tmp, "b.md")
+	aPath := filepath.Join(tmp, "a.md")
+	for _, p := range []string{aPath, bPath} {
+		if err := os.WriteFile(p, []byte("ok\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	runner := NewRunner(stubRule{
+		id:       "ARG001",
+		severity: SeverityError,
+		findings: []Finding{{Line: 1, Column: 1, Message: "hit"}},
+	})
+
+	got, err := runner.RunPaths([]string{bPath, aPath})
+	if err != nil {
+		t.Fatalf("RunPaths() error = %v", err)
+	}
+	if len(got) != 2 || got[0].File != aPath || got[1].File != bPath {
+		t.Fatalf("RunPaths() = %+v, want findings sorted by file path", got)
+	}
+}
+
+func TestHasFindingsAtOrAbove(t *testing.T) {
+	findings := []Finding{{Severity: SeverityWarning}}
+	if !HasFindingsAtOrAbove(findings, SeverityWarning) {
+		t.Error("expected warning to match warning threshold")
+	}
+	if HasFindingsAtOrAbove(findings, SeverityError) {
+		t.Error("expected warning not to match error threshold")
+	}
+}

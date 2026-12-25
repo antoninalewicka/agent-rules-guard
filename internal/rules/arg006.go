@@ -1,0 +1,79 @@
+package rules
+
+import (
+	"fmt"
+	"regexp"
+	"unicode/utf8"
+)
+
+// ARG006 detects hardcoded secrets, API tokens, and private keys.
+type ARG006 struct{}
+
+// ID returns the rule identifier.
+func (ARG006) ID() string { return "ARG006" }
+
+// Description returns a short summary of what ARG006 checks.
+func (ARG006) Description() string {
+	return "Disallow hardcoded secrets, API tokens, and PEM private keys"
+}
+
+// DefaultSeverity returns the default severity for ARG006.
+func (ARG006) DefaultSeverity() Severity { return SeverityError }
+
+type secretPattern struct {
+	name string
+	re   *regexp.Regexp
+}
+
+var arg006Patterns = []secretPattern{
+	{
+		name: "GitHub personal access token",
+		re:   regexp.MustCompile(`\bghp_[A-Za-z0-9]{20,}\b`),
+	},
+	{
+		name: "GitHub fine-grained access token",
+		re:   regexp.MustCompile(`\bgithub_pat_[A-Za-z0-9_]{20,}\b`),
+	},
+	{
+		name: "API secret key (sk-)",
+		re:   regexp.MustCompile(`\bsk-(?:proj-|ant-|live-|test-)?[A-Za-z0-9_-]{20,}\b`),
+	},
+	{
+		name: "AWS access key ID",
+		re:   regexp.MustCompile(`\bAKIA[0-9A-Z]{16}\b`),
+	},
+	{
+		name: "Slack token",
+		re:   regexp.MustCompile(`\bxox[baprs]-[A-Za-z0-9-]{10,}\b`),
+	},
+	{
+		name: "PEM private key",
+		re:   regexp.MustCompile(`-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----`),
+	},
+}
+
+// Check scans doc for hardcoded credentials without including matched secret
+// values in finding messages.
+func (ARG006) Check(doc Document) []Finding {
+	var findings []Finding
+	for lineIdx, line := range doc.Lines {
+		for _, p := range arg006Patterns {
+			loc := p.re.FindStringIndex(line)
+			if loc == nil {
+				continue
+			}
+			col := utf8.RuneCountInString(line[:loc[0]]) + 1
+			findings = append(findings, Finding{
+				RuleID:   "ARG006",
+				Severity: SeverityError,
+				File:     doc.Path,
+				Line:     lineIdx + 1,
+				Column:   col,
+				Message:  fmt.Sprintf("hardcoded %s detected", p.name),
+				Hint:     "remove the secret, rotate it if exposed, and reference an environment variable instead",
+			})
+			break
+		}
+	}
+	return findings
+}

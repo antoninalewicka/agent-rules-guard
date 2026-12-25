@@ -89,7 +89,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return exitError
 	}
 
-	if err := format.WriteText(stdout, findings, !*noColorFlag); err != nil {
+	if err := writeOutput(stdout, outFormat, findings, runner.Rules(), *noColorFlag); err != nil {
 		_, _ = fmt.Fprintf(stderr, "agent-rules-guard: write output: %v\n", err)
 		return exitError
 	}
@@ -124,4 +124,32 @@ func parseFailOn(raw string) (rules.Severity, bool, error) {
 		return "", false, fmt.Errorf("invalid --fail-on %q (expected error, warning, info, or never)", raw)
 	}
 	return sev, false, nil
+}
+
+func writeOutput(w io.Writer, outFormat string, findings []rules.Finding, allRules []rules.Rule, noColor bool) error {
+	switch outFormat {
+	case "text":
+		return format.WriteText(w, findings, useColor(w, noColor))
+	case "json":
+		return format.WriteJSON(w, findings)
+	case "sarif":
+		return format.WriteSARIF(w, findings, allRules, version)
+	default:
+		return fmt.Errorf("unsupported format %q", outFormat)
+	}
+}
+
+func useColor(w io.Writer, noColor bool) bool {
+	if noColor || os.Getenv("NO_COLOR") != "" {
+		return false
+	}
+	f, ok := w.(*os.File)
+	if !ok {
+		return false
+	}
+	info, err := f.Stat()
+	if err != nil {
+		return false
+	}
+	return info.Mode()&os.ModeCharDevice != 0
 }

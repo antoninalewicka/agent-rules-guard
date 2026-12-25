@@ -7,6 +7,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
+	"path/filepath"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -48,4 +51,46 @@ func Parse(data []byte) (*Config, error) {
 		return nil, err
 	}
 	return &cfg, nil
+}
+
+// IsIgnored reports whether ruleID is suppressed globally or for file.
+func (c *Config) IsIgnored(ruleID, file string) bool {
+	if c == nil {
+		return false
+	}
+	if containsRule(c.Ignore, ruleID) {
+		return true
+	}
+	normFile := filepath.ToSlash(filepath.Clean(file))
+	for pattern, override := range c.Files {
+		if matchFile(pattern, normFile) && containsRule(override.Ignore, ruleID) {
+			return true
+		}
+	}
+	return false
+}
+
+func containsRule(list []string, ruleID string) bool {
+	for _, item := range list {
+		if strings.EqualFold(strings.TrimSpace(item), ruleID) {
+			return true
+		}
+	}
+	return false
+}
+
+func matchFile(pattern, normFile string) bool {
+	normPattern := filepath.ToSlash(filepath.Clean(pattern))
+	if normPattern == normFile {
+		return true
+	}
+	if ok, _ := path.Match(normPattern, normFile); ok {
+		return true
+	}
+	if !strings.Contains(normPattern, "/") {
+		if ok, _ := path.Match(normPattern, path.Base(normFile)); ok {
+			return true
+		}
+	}
+	return false
 }

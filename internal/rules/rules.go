@@ -7,6 +7,8 @@ import (
 	"os"
 	"slices"
 	"strings"
+
+	"github.com/antoninalewicka/agent-rules-guard/internal/config"
 )
 
 // Severity represents the impact level of a finding.
@@ -97,11 +99,18 @@ type Rule interface {
 // Runner executes a set of rules against instruction documents.
 type Runner struct {
 	rules []Rule
+	cfg   *config.Config
 }
 
 // NewRunner creates a Runner with the provided rules.
 func NewRunner(rules ...Rule) *Runner {
 	return &Runner{rules: append([]Rule(nil), rules...)}
+}
+
+// WithConfig attaches optional suppression config to the runner.
+func (r *Runner) WithConfig(cfg *config.Config) *Runner {
+	r.cfg = cfg
+	return r
 }
 
 // Rules returns a copy of the registered rules.
@@ -113,6 +122,9 @@ func (r *Runner) Rules() []Rule {
 func (r *Runner) Run(doc Document) []Finding {
 	var out []Finding
 	for _, rule := range r.rules {
+		if r.cfg.IsIgnored(rule.ID(), doc.Path) {
+			continue
+		}
 		for _, f := range rule.Check(doc) {
 			if f.RuleID == "" {
 				f.RuleID = rule.ID()

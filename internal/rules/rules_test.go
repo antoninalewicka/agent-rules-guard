@@ -143,3 +143,22 @@ func TestHasFindingsAtOrAbove(t *testing.T) {
 		t.Error("expected warning not to match error threshold")
 	}
 }
+
+func TestAll(t *testing.T) {
+	all := All()
+	wantIDs := []string{"ARG001", "ARG002", "ARG003", "ARG004", "ARG005", "ARG006"}
+	if len(all) != len(wantIDs) {
+		t.Fatalf("All() len = %d, want %d", len(all), len(wantIDs))
+	}
+	for i, r := range all {
+		if r.ID() != wantIDs[i] {
+			t.Errorf("All()[%d].ID() = %q, want %q", i, r.ID(), wantIDs[i])
+		}
+		if r.Description() == "" {
+			t.Errorf("%s has empty description", r.ID())
+		}
+		if r.DefaultSeverity().Rank() == 0 {
+			t.Errorf("%s has invalid default severity %q", r.ID(), r.DefaultSeverity())
+		}
+	}
+}

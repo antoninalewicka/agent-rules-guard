@@ -167,3 +167,15 @@ func sortFindings(findings []Finding) {
 		)
 	})
 }
+
+// All returns the full set of built-in security rules in ID order.
+func All() []Rule {
+	return []Rule{
+		ARG001{},
+		ARG002{},
+		ARG003{},
+		ARG004{},
+		ARG005{},
+		ARG006{},
+	}
+}

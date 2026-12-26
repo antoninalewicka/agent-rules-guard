@@ -1,0 +1,7 @@
+- id: agent-rules-guard
+  name: agent-rules-guard
+  description: Security linter for AI agent instruction files (AGENTS.md, CLAUDE.md, SKILL.md, .cursorrules, .cursor/rules/*.mdc, .github/copilot-instructions.md)
+  entry: agent-rules-guard
+  language: golang
+  files: '(^|/)(AGENTS\.md|CLAUDE\.md|SKILL\.md|\.cursorrules|\.windsurfrules|\.clinerules|\.github/copilot-instructions\.md|\.cursor/rules/.*\.mdc)$'
+  types: [file]

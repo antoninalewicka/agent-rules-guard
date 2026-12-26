@@ -1,0 +1,22 @@
+# Changelog
+
+## 1.0.0 (2026-12-26)
+
+
+### Features
+
+* **cli:** implement agent-rules-guard CLI entrypoint ([982c7b6](https://github.com/antoninalewicka/agent-rules-guard/commit/982c7b670077b4dadf11cfe9390035b08e0e1aac))
+* **config:** add YAML configuration and rule suppressions ([ed3bc85](https://github.com/antoninalewicka/agent-rules-guard/commit/ed3bc85f403ea29d8e1494239211a86b3751f298))
+* **discover:** locate AI agent instruction files in workspaces ([670e57e](https://github.com/antoninalewicka/agent-rules-guard/commit/670e57e9ed4fc166bbf3db9a46d707fa645a0a36))
+* **format:** add JSON output formatter ([cc92c36](https://github.com/antoninalewicka/agent-rules-guard/commit/cc92c368d8e221448a3e230164fda72d380ff720))
+* **format:** add SARIF 2.1.0 output formatter ([ff18ff4](https://github.com/antoninalewicka/agent-rules-guard/commit/ff18ff4e0c19397550d515198944b6fc0eb2d1a5))
+* **format:** add terminal text output formatter ([7188628](https://github.com/antoninalewicka/agent-rules-guard/commit/718862872c9de407f2e821812fc9d9f9e91d96f6))
+* **pre-commit:** add hook manifest and example instruction files ([4900c21](https://github.com/antoninalewicka/agent-rules-guard/commit/4900c217d2bcc5522299865b808404293e81e1c9))
+* **rules:** add ARG001 rule for invisible zero-width Unicode characters ([a866f42](https://github.com/antoninalewicka/agent-rules-guard/commit/a866f4296697ec27448122a1a74826835033a34a))
+* **rules:** add ARG002 rule for Bidi override and Trojan Source characters ([0ded916](https://github.com/antoninalewicka/agent-rules-guard/commit/0ded9162519dc7ca2ad2d03a13eddb27b7155514))
+* **rules:** add ARG003 rule for Unicode Tags smuggling block ([fe334bf](https://github.com/antoninalewicka/agent-rules-guard/commit/fe334bfae4953b9e4ced7fd7e6db1da46816601a))
+* **rules:** add ARG004 rule for hidden HTML comments in Markdown ([a03f384](https://github.com/antoninalewicka/agent-rules-guard/commit/a03f3841b1299ef6262fe50a8080801ba3a52d42))
+* **rules:** add ARG005 rule for dangerous shell and exfiltration patterns ([7144cd3](https://github.com/antoninalewicka/agent-rules-guard/commit/7144cd3e1a080a8de454d8f035ae843ef3909598))
+* **rules:** add ARG006 rule for hardcoded secrets and private keys ([c731ea7](https://github.com/antoninalewicka/agent-rules-guard/commit/c731ea778bf155a1ac9c651aac40d56b072d76b0))
+* **rules:** add core rule types and deterministic Runner ([06d8974](https://github.com/antoninalewicka/agent-rules-guard/commit/06d8974e524e3bf7dec28e9005da31c91627c9be))
+* **rules:** register ARG001-ARG006 in rules.All() ([8a66ace](https://github.com/antoninalewicka/agent-rules-guard/commit/8a66aceccd664a1f9ba1004b08c9cbe15f5a7ac5))

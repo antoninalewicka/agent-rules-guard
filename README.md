@@ -105,7 +105,7 @@ Add `agent-rules-guard` to `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/antoninalewicka/agent-rules-guard
-    rev: v1.0.0
+    rev: v1.1.0
     hooks:
       - id: agent-rules-guard
 ```

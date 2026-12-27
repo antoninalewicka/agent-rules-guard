@@ -33,6 +33,28 @@ archives:
 checksum:
   name_template: "checksums.txt"
 
+homebrew_casks:
+  - name: agent-rules-guard
+    ids:
+      - agent-rules-guard
+    binaries:
+      - agent-rules-guard
+    homepage: https://github.com/antoninalewicka/agent-rules-guard
+    description: Static security linter and pre-commit hook for AI agent instruction files.
+    directory: Casks
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/agent-rules-guard"]
+          end
+    commit_msg_template: "chore(cask): update {{ .ProjectName }} to {{ .Tag }}"
+    repository:
+      owner: antoninalewicka
+      name: homebrew-tap
+      branch: main
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+
 release:
   mode: keep-existing
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.0](https://github.com/antoninalewicka/agent-rules-guard/compare/v1.0.0...v1.1.0) (2026-12-27)
+
+
+### Features
+
+* **ci:** add composite GitHub Action for agent-rules-guard ([9ccac57](https://github.com/antoninalewicka/agent-rules-guard/commit/9ccac577d91bd4158a3d2e2accad318e08a47470))
+* publish Homebrew cask via GoReleaser ([6c04c3d](https://github.com/antoninalewicka/agent-rules-guard/commit/6c04c3d7662157ddf497f5c90561f7a15bc963aa))
+
 ## 1.0.0 (2026-12-26)
 
 

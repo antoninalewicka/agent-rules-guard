@@ -106,7 +106,7 @@ Pass extra flags via `args` (for example `args: ["--fail-on=warning"]`).
 
 ## GitHub Actions (SARIF)
 
-Upload findings directly to GitHub Code Scanning:
+Use the composite action to lint instruction files and upload SARIF results to GitHub Code Scanning:
 
 ```yaml
 name: Agent Rules Guard
@@ -122,15 +122,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: antoninalewicka/agent-rules-guard@v1.1.0
         with:
-          go-version: "1.24"
-      - run: go install github.com/antoninalewicka/agent-rules-guard/cmd/agent-rules-guard@latest
-      - run: agent-rules-guard --format sarif --fail-on never . > agent-rules-guard.sarif
-      - uses: github/codeql-action/upload-sarif@v3
-        with:
-          sarif_file: agent-rules-guard.sarif
+          upload-sarif: true
 ```
+
+Available inputs: `version` (default `latest`), `paths` (default `.`), `config`, `format` (`text`, `json`, `sarif`), `fail-on` (`error`, `warning`, `info`, `never`), `sarif-file` (default `agent-rules-guard.sarif`) and `upload-sarif` (default `false`).
 
 ## Configuration (`.agent-rules-guard.yaml`)
 

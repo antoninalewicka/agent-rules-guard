@@ -1,0 +1,150 @@
+name: "Run agent-rules-guard"
+description: "Static security linter for AI agent instruction files."
+
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  version:
+    description: "agent-rules-guard release tag to install (e.g. v1.1.0 or latest)"
+    required: false
+    default: "latest"
+  paths:
+    description: "Space-separated files or directories to lint"
+    required: false
+    default: "."
+  config:
+    description: "Optional path to .agent-rules-guard.yaml"
+    required: false
+    default: ""
+  format:
+    description: "Output format: text, json, or sarif"
+    required: false
+    default: "text"
+  fail-on:
+    description: "Minimum severity that fails the job: error, warning, info, or never"
+    required: false
+    default: "error"
+  sarif-file:
+    description: "Output path when format is sarif or upload-sarif is true"
+    required: false
+    default: "agent-rules-guard.sarif"
+  upload-sarif:
+    description: "Upload SARIF results to GitHub Code Scanning (requires security-events: write)"
+    required: false
+    default: "false"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install agent-rules-guard
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+
+        case "${RUNNER_OS}" in
+          Linux) os="linux" ;;
+          macOS) os="darwin" ;;
+          *) echo "::error::Unsupported runner OS: ${RUNNER_OS}" >&2; exit 1 ;;
+        esac
+
+        case "${RUNNER_ARCH}" in
+          X64) arch="amd64" ;;
+          ARM64) arch="arm64" ;;
+          *) echo "::error::Unsupported runner arch: ${RUNNER_ARCH}" >&2; exit 1 ;;
+        esac
+
+        repo="https://github.com/antoninalewicka/agent-rules-guard"
+        if [ "${INPUT_VERSION}" = "latest" ]; then
+          effective_url="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "${repo}/releases/latest")"
+          tag="${effective_url##*/}"
+        else
+          tag="v${INPUT_VERSION#v}"
+        fi
+
+        ver="${tag#v}"
+        archive="agent-rules-guard_${ver}_${os}_${arch}.tar.gz"
+        tmp_dir="$(mktemp -d)"
+        trap 'rm -rf "${tmp_dir}"' EXIT
+
+        curl -fsSL "${repo}/releases/download/${tag}/${archive}" -o "${tmp_dir}/${archive}"
+        curl -fsSL "${repo}/releases/download/${tag}/checksums.txt" -o "${tmp_dir}/checksums.txt"
+
+        expected="$(awk -v f="${archive}" '$2 == f { print $1 }' "${tmp_dir}/checksums.txt")"
+        if [ -z "${expected}" ]; then
+          echo "::error::Checksum entry not found for ${archive}" >&2
+          exit 1
+        fi
+
+        if command -v sha256sum >/dev/null 2>&1; then
+          actual="$(sha256sum "${tmp_dir}/${archive}" | awk '{ print $1 }')"
+        else
+          actual="$(shasum -a 256 "${tmp_dir}/${archive}" | awk '{ print $1 }')"
+        fi
+
+        if [ "${expected}" != "${actual}" ]; then
+          echo "::error::Checksum mismatch for ${archive}" >&2
+          exit 1
+        fi
+
+        install_dir="${RUNNER_TEMP}/agent-rules-guard-bin"
+        mkdir -p "${install_dir}"
+        tar -xzf "${tmp_dir}/${archive}" -C "${install_dir}" agent-rules-guard
+        chmod +x "${install_dir}/agent-rules-guard"
+        echo "${install_dir}" >> "${GITHUB_PATH}"
+
+    - name: Run agent-rules-guard
+      id: lint
+      shell: bash
+      env:
+        INPUT_PATHS: ${{ inputs.paths }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+        INPUT_UPLOAD_SARIF: ${{ inputs.upload-sarif }}
+      run: |
+        set -euo pipefail
+
+        fmt="${INPUT_FORMAT}"
+        if [ "${INPUT_UPLOAD_SARIF}" = "true" ]; then
+          fmt="sarif"
+        fi
+
+        args=(--format "${fmt}" --fail-on "${INPUT_FAIL_ON}")
+        if [ -n "${INPUT_CONFIG}" ]; then
+          args+=(--config "${INPUT_CONFIG}")
+        fi
+
+        read -r -a targets <<< "${INPUT_PATHS}"
+
+        set +e
+        if [ "${fmt}" = "sarif" ]; then
+          agent-rules-guard "${args[@]}" "${targets[@]}" > "${INPUT_SARIF_FILE}"
+          exit_code=$?
+        else
+          agent-rules-guard "${args[@]}" "${targets[@]}"
+          exit_code=$?
+        fi
+        set -e
+
+        echo "exit_code=${exit_code}" >> "${GITHUB_OUTPUT}"
+        if [ "${INPUT_UPLOAD_SARIF}" != "true" ]; then
+          exit "${exit_code}"
+        fi
+
+    - name: Upload SARIF to GitHub Code Scanning
+      if: ${{ inputs.upload-sarif == 'true' && steps.lint.outputs.exit_code != '2' }}
+      uses: github/codeql-action/upload-sarif@v4
+      with:
+        sarif_file: ${{ inputs.sarif-file }}
+
+    - name: Propagate agent-rules-guard exit code
+      if: ${{ inputs.upload-sarif == 'true' && steps.lint.outputs.exit_code != '0' }}
+      shell: bash
+      env:
+        LINT_EXIT_CODE: ${{ steps.lint.outputs.exit_code }}
+      run: exit "${LINT_EXIT_CODE}"

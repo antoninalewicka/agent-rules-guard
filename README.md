@@ -12,6 +12,14 @@ Catches hidden Unicode payloads, concealed HTML comments, dangerous shell pipes,
 
 ## Install
 
+Homebrew (macOS and Linux):
+
+```bash
+brew install antoninalewicka/tap/agent-rules-guard
+```
+
+Go:
+
 ```bash
 go install github.com/antoninalewicka/agent-rules-guard/cmd/agent-rules-guard@latest
 ```

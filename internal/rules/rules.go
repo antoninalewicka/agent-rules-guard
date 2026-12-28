@@ -190,5 +190,6 @@ func All() []Rule {
 		ARG005{},
 		ARG006{},
 		ARG007{},
+		ARG008{},
 	}
 }

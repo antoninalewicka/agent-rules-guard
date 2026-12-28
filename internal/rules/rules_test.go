@@ -148,7 +148,7 @@ func TestHasFindingsAtOrAbove(t *testing.T) {
 
 func TestAll(t *testing.T) {
 	all := All()
-	wantIDs := []string{"ARG001", "ARG002", "ARG003", "ARG004", "ARG005", "ARG006"}
+	wantIDs := []string{"ARG001", "ARG002", "ARG003", "ARG004", "ARG005", "ARG006", "ARG007"}
 	if len(all) != len(wantIDs) {
 		t.Fatalf("All() len = %d, want %d", len(all), len(wantIDs))
 	}

@@ -120,6 +120,7 @@ func (r *Runner) Rules() []Rule {
 
 // Run executes all registered rules on doc and returns deterministically sorted findings.
 func (r *Runner) Run(doc Document) []Finding {
+	inlineIgnores := parseInlineIgnores(doc.Lines)
 	var out []Finding
 	for _, rule := range r.rules {
 		if r.cfg.IsIgnored(rule.ID(), doc.Path) {
@@ -128,6 +129,9 @@ func (r *Runner) Run(doc Document) []Finding {
 		for _, f := range rule.Check(doc) {
 			if f.RuleID == "" {
 				f.RuleID = rule.ID()
+			}
+			if inlineIgnores[f.Line][strings.ToUpper(f.RuleID)] {
+				continue
 			}
 			if f.Severity == "" {
 				f.Severity = rule.DefaultSeverity()

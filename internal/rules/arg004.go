@@ -32,6 +32,9 @@ func isLinterDirective(body string) bool {
 	if strings.ContainsRune(body, '\n') {
 		return false
 	}
+	if _, ok := parseIgnoreDirective(body); ok {
+		return true
+	}
 	trimmed := strings.ToLower(strings.TrimSpace(body))
 	for _, prefix := range allowedDirectivePrefixes {
 		if strings.HasPrefix(trimmed, prefix) {

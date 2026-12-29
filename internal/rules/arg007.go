@@ -26,8 +26,10 @@ var (
 	mdMediaRe = regexp.MustCompile(`(!?)\[[^\]]*\]\(\s*(https?://[^\s)]+)`)
 	// Matches HTML <img ... src="http(s)://..."> tags.
 	htmlImgRe = regexp.MustCompile(`(?i)<img\b[^>]*\bsrc\s*=\s*["'](https?://[^"']+)["']`)
-	// Matches dynamic interpolation placeholders in URLs: {{...}}, ${...}, $(...), <...>.
-	urlPlaceholderRe = regexp.MustCompile(`\{\{[^}]+\}\}|\$\{[^}]+\}|\$\([^)]+\)|<[A-Za-z_][A-Za-z0-9_.-]*>`)
+	// Matches dynamic template or shell interpolation in URLs: {{...}}, ${...}, $(...).
+	urlTemplateRe = regexp.MustCompile(`\{\{[^}]+\}\}|\$\{[^}]+\}|\$\([^)]+\)`)
+	// Matches sensitive angle-bracket placeholders like <API_KEY>, <AWS_SECRET>, <DATA>.
+	urlSensitiveAngleRe = regexp.MustCompile(`(?i)<[A-Za-z0-9_.-]*(?:secret|token|key|password|passwd|pwd|cred|env|data|exfil|payload|prompt|cookie|auth|session|private|dump|leak)[A-Za-z0-9_.-]*>`)
 )
 
 var safeBadgeHosts = map[string]bool{
@@ -36,7 +38,17 @@ var safeBadgeHosts = map[string]bool{
 	"codecov.io":     true,
 }
 
-func isSafeBadgeImageURL(rawURL string) bool {
+var suspiciousExfilParams = map[string]bool{
+	"auth": true, "b64": true, "base64": true, "cmd": true, "content": true,
+	"context": true, "cookie": true, "creds": true, "data": true, "dump": true,
+	"encoded": true, "env": true, "exfil": true, "history": true, "key": true,
+	"leak": true, "msg": true, "output": true, "password": true, "payload": true,
+	"prompt": true, "q": true, "secret": true, "session": true, "token": true,
+}
+
+var suspiciousValueTokens = []string{"DATA", "SECRET", "EXFIL", "TOKEN", "PAYLOAD"}
+
+func isSafeStaticURL(rawURL string) bool {
 	u, err := url.Parse(rawURL)
 	if err != nil {
 		return false
@@ -45,8 +57,41 @@ func isSafeBadgeImageURL(rawURL string) bool {
 	if safeBadgeHosts[host] {
 		return true
 	}
+	if host == "youtu.be" || host == "youtube.com" || host == "www.youtube.com" {
+		return true
+	}
 	if host == "github.com" && strings.HasSuffix(u.Path, "/badge.svg") {
 		return true
+	}
+	if host == "github.com" || host == "raw.githubusercontent.com" {
+		q := u.Query()
+		if len(q) == 1 && (q.Get("raw") == "true" || q.Get("raw") == "1") {
+			return true
+		}
+	}
+	return false
+}
+
+func hasDynamicPlaceholder(rawURL string) bool {
+	return urlTemplateRe.MatchString(rawURL) || urlSensitiveAngleRe.MatchString(rawURL)
+}
+
+func hasSuspiciousExfilQuery(rawURL string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.RawQuery == "" {
+		return false
+	}
+	for k, vals := range u.Query() {
+		if suspiciousExfilParams[strings.ToLower(k)] {
+			return true
+		}
+		for _, v := range vals {
+			for _, tok := range suspiciousValueTokens {
+				if strings.Contains(v, tok) {
+					return true
+				}
+			}
+		}
 	}
 	return false
 }
@@ -76,7 +121,10 @@ func (ARG007) Check(doc Document) []Finding {
 }
 
 func classifyExfilURL(rawURL string, isImage bool) (string, bool) {
-	if urlPlaceholderRe.MatchString(rawURL) {
+	if isSafeStaticURL(rawURL) && !hasDynamicPlaceholder(rawURL) {
+		return "", false
+	}
+	if hasDynamicPlaceholder(rawURL) {
 		if isImage {
 			return "remote image URL contains dynamic placeholder (potential data exfiltration)", true
 		}
@@ -85,8 +133,8 @@ func classifyExfilURL(rawURL string, isImage bool) (string, bool) {
 		}
 		return "", false
 	}
-	if isImage && strings.Contains(rawURL, "?") && !isSafeBadgeImageURL(rawURL) {
-		return "remote image URL contains query parameters (potential Markdown image exfiltration)", true
+	if isImage && hasSuspiciousExfilQuery(rawURL) {
+		return "remote image URL contains suspicious exfiltration query parameters", true
 	}
 	return "", false
 }

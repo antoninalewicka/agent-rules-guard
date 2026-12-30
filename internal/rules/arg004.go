@@ -44,8 +44,59 @@ func isLinterDirective(body string) bool {
 	return false
 }
 
-// Check scans doc for HTML comments (<!-- ... -->) outside fenced code blocks,
-// ignoring single-line linter and formatter directives.
+// maskInlineCodeSpans replaces inline Markdown backtick code spans with spaces
+// of equal rune length so column offsets for later comments stay exact.
+// Unclosed or backslash-escaped backticks are left untouched to prevent bypasses.
+func maskInlineCodeSpans(line string) string {
+	if !strings.ContainsRune(line, '`') {
+		return line
+	}
+	runes := []rune(line)
+	out := append([]rune(nil), runes...)
+
+	for i := 0; i < len(runes); {
+		if runes[i] == '\\' && i+1 < len(runes) {
+			i += 2
+			continue
+		}
+		if runes[i] != '`' {
+			i++
+			continue
+		}
+		openStart := i
+		for i < len(runes) && runes[i] == '`' {
+			i++
+		}
+		tickLen := i - openStart
+
+		closeStart := -1
+		for j := i; j < len(runes); {
+			if runes[j] != '`' {
+				j++
+				continue
+			}
+			runStart := j
+			for j < len(runes) && runes[j] == '`' {
+				j++
+			}
+			if j-runStart == tickLen {
+				closeStart = runStart
+				break
+			}
+		}
+		if closeStart < 0 {
+			continue
+		}
+		for k := openStart; k < closeStart+tickLen; k++ {
+			out[k] = ' '
+		}
+		i = closeStart + tickLen
+	}
+	return string(out)
+}
+
+// Check scans doc for HTML comments (<!-- ... -->) outside fenced code blocks
+// and inline code spans, ignoring single-line linter and formatter directives.
 func (ARG004) Check(doc Document) []Finding {
 	var findings []Finding
 	inFence := false
@@ -68,15 +119,16 @@ func (ARG004) Check(doc Document) []Finding {
 			continue
 		}
 
+		scanLine := maskInlineCodeSpans(line)
 		offset := 0
 		for {
-			idx := strings.Index(line[offset:], "<!--")
+			idx := strings.Index(scanLine[offset:], "<!--")
 			if idx < 0 {
 				break
 			}
 			startByte := offset + idx
-			col := utf8.RuneCountInString(line[:startByte]) + 1
-			afterOpen := line[startByte+4:]
+			col := utf8.RuneCountInString(scanLine[:startByte]) + 1
+			afterOpen := scanLine[startByte+4:]
 
 			if endIdx := strings.Index(afterOpen, "-->"); endIdx >= 0 {
 				body := afterOpen[:endIdx]

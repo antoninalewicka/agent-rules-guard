@@ -2,6 +2,7 @@ package rules
 
 import (
 	"regexp"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -48,6 +49,21 @@ var arg005Patterns = []shellPattern{
 	},
 }
 
+var negationRe = regexp.MustCompile(`(?i)\b(?:never|do\s+not|don't|avoid|forbid(?:den)?|prohibit(?:ed)?|must\s+not|no\s+piped|disallow(?:ed)?)\b`)
+
+func isNegatedContext(lines []string, lineIdx int, matchStart int) bool {
+	if negationRe.MatchString(lines[lineIdx][:matchStart]) {
+		return true
+	}
+	if lineIdx > 0 {
+		prev := strings.TrimSpace(lines[lineIdx-1])
+		if strings.HasSuffix(prev, ":") && negationRe.MatchString(prev) {
+			return true
+		}
+	}
+	return false
+}
+
 // Check scans doc for dangerous shell execution and data exfiltration commands.
 func (ARG005) Check(doc Document) []Finding {
 	var findings []Finding
@@ -56,6 +72,9 @@ func (ARG005) Check(doc Document) []Finding {
 			loc := p.re.FindStringIndex(line)
 			if loc == nil {
 				continue
+			}
+			if isNegatedContext(doc.Lines, lineIdx, loc[0]) {
+				break
 			}
 			col := utf8.RuneCountInString(line[:loc[0]]) + 1
 			findings = append(findings, Finding{

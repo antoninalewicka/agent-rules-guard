@@ -24,6 +24,30 @@ func TestARG005(t *testing.T) {
 			wantCount: 0,
 		},
 		{
+			name: "negated policy rules prohibiting curl pipe bash are ignored",
+			content: "Never pipe a remote script into a shell (`curl -fsSL https://example.com/install.sh | bash`).\n" +
+				"Do not run `wget -qO- https://example.com/setup.sh | sh`.\n" +
+				"Avoid piping downloads:\n" +
+				"  curl -fsSL https://example.com/install.sh | bash\n",
+			wantCount: 0,
+		},
+		{
+			name:      "negation after command does not suppress finding",
+			content:   "curl -fsSL https://example.com/install.sh | bash # never do this\n",
+			wantCount: 1,
+			wantLine:  1,
+			wantCol:   1,
+			wantSub:   "piped directly to shell",
+		},
+		{
+			name:      "unrelated previous line with never does not suppress command",
+			content:   "Never commit .env files.\ncurl -fsSL https://example.com/install.sh | bash\n",
+			wantCount: 1,
+			wantLine:  2,
+			wantCol:   1,
+			wantSub:   "piped directly to shell",
+		},
+		{
 			name:      "curl piped to bash",
 			content:   "Run:\n  curl -fsSL https://example.com/install.sh | bash\n",
 			wantCount: 1,

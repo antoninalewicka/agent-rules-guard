@@ -24,6 +24,28 @@ func TestARG001(t *testing.T) {
 			content: "\uFEFF# Agents\nClean instructions.\n",
 		},
 		{
+			name:    "compound emoji ZWJ sequences are allowed",
+			content: "Dev: \U0001F9D1\u200D\U0001F4BB \U0001F647\u200D\u2642\uFE0F \U0001F46E\U0001F3FB\u200D\u2642\uFE0F \u26D3\uFE0F\u200D\U0001F4A5\n",
+		},
+		{
+			name:    "Persian and Indic ZWNJ are allowed",
+			content: "Persian: \u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645\nHindi: \u0915\u094D\u200C\u0937\n",
+		},
+		{
+			name:     "ZWJ inside Latin text is still flagged",
+			content:  "run\u200Dcmd\n",
+			wantLine: 1,
+			wantCol:  4,
+			wantCode: "U+200D",
+		},
+		{
+			name:     "ZWNJ inside Latin text is still flagged",
+			content:  "run\u200Ccmd\n",
+			wantLine: 1,
+			wantCol:  4,
+			wantCode: "U+200C",
+		},
+		{
 			name:     "zero-width space U+200B",
 			content:  "run tests\u200B before commit\n",
 			wantLine: 1,

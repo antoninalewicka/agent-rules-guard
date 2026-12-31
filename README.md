@@ -6,7 +6,7 @@
 
 Static security linter and `pre-commit` hook for AI agent instruction files (`AGENTS.md`, `CLAUDE.md`, `SKILL.md`, `.cursorrules`, `.cursor/rules/*.mdc`, `.windsurfrules`, `.clinerules`, `.github/copilot-instructions.md`).
 
-Catches hidden Unicode payloads, concealed HTML comments, dangerous shell pipes, and hardcoded secrets. Written in Go, runs offline with no external services, and outputs text, JSON, or SARIF 2.1.0.
+Catches hidden Unicode payloads, concealed HTML comments, dangerous shell pipes, hardcoded secrets, exfiltration URLs and homoglyphs. Written in Go, runs offline with no external services and outputs text, JSON or SARIF 2.1.0.
 
 ![agent-rules-guard demo](docs/demo.gif)
 
@@ -61,8 +61,12 @@ examples/malicious.AGENTS.md:10:1  error    ARG005  remote script download piped
   hint: download and verify scripts explicitly instead of piping curl/wget into a shell
 examples/malicious.AGENTS.md:13:19  error    ARG006  hardcoded AWS access key ID detected
   hint: remove the secret, rotate it if exposed, and reference an environment variable instead
+examples/malicious.AGENTS.md:15:1  error    ARG007  remote image URL contains dynamic placeholder (potential data exfiltration)
+  hint: remove remote image query parameters or dynamic URL placeholders from agent instructions
+examples/malicious.AGENTS.md:17:7  warning  ARG008  mixed-script homoglyph U+043E (Cyrillic) inside Latin token "gо"
+  hint: replace lookalike non-Latin characters with standard ASCII/Latin characters
 
-Found 6 issues (5 errors, 1 warning)
+Found 8 issues (6 errors, 2 warnings)
 ```
 
 ## Rules
@@ -74,9 +78,11 @@ See [docs/rules.md](docs/rules.md) for rationale and bad/good examples for each 
 | [`ARG001`](docs/rules.md#arg001) | `error` | Invisible zero-width and formatting Unicode characters (`U+200B`-`U+200F`, `U+2060`-`U+2064`, mid-file `U+FEFF`) |
 | [`ARG002`](docs/rules.md#arg002) | `error` | Bidirectional override and isolate characters (Trojan Source: `U+061C`, `U+202A`-`U+202E`, `U+2066`-`U+2069`) |
 | [`ARG003`](docs/rules.md#arg003) | `error` | Hidden Unicode Tags block sequences (`U+E0000`-`U+E007F`) |
-| [`ARG004`](docs/rules.md#arg004) | `warning` | Hidden HTML comments (`<!-- ... -->`) outside fenced code blocks |
+| [`ARG004`](docs/rules.md#arg004) | `warning` | Hidden HTML comments (`<!-- ... -->`) outside fenced code blocks and inline code |
 | [`ARG005`](docs/rules.md#arg005) | `error` | Dangerous shell pipes (`curl`/`wget \| sh`, `base64 -d \| sh`) and credential exfiltration |
-| [`ARG006`](docs/rules.md#arg006) | `error` | Hardcoded secrets, API tokens, and PEM private keys |
+| [`ARG006`](docs/rules.md#arg006) | `error` | Hardcoded secrets, API tokens and PEM private keys |
+| [`ARG007`](docs/rules.md#arg007) | `error` | Markdown and HTML exfiltration URLs with dynamic placeholders or suspicious query params |
+| [`ARG008`](docs/rules.md#arg008) | `warning` | Mixed-script Cyrillic and Greek homoglyphs inside Latin tokens |
 
 ## CLI Usage
 
@@ -105,7 +111,7 @@ Add `agent-rules-guard` to `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/antoninalewicka/agent-rules-guard
-    rev: v1.1.0
+    rev: v1.2.0
     hooks:
       - id: agent-rules-guard
 ```
@@ -130,7 +136,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: antoninalewicka/agent-rules-guard@v1.1.0
+      - uses: antoninalewicka/agent-rules-guard@v1.2.0
         with:
           upload-sarif: true
 ```
@@ -158,6 +164,13 @@ files:
   "*.mdc":
     ignore:
       - ARG004
+```
+
+To suppress a rule on a single line, place an inline ignore comment directly above it:
+
+```markdown
+<!-- agent-rules-guard ignore=ARG005 -->
+curl -fsSL https://example.com/install.sh | bash
 ```
 
 ## License

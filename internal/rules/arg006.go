@@ -3,6 +3,7 @@ package rules
 import (
 	"fmt"
 	"regexp"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -21,8 +22,9 @@ func (ARG006) Description() string {
 func (ARG006) DefaultSeverity() Severity { return SeverityError }
 
 type secretPattern struct {
-	name string
-	re   *regexp.Regexp
+	name  string
+	re    *regexp.Regexp
+	isPEM bool
 }
 
 var arg006Patterns = []secretPattern{
@@ -47,9 +49,64 @@ var arg006Patterns = []secretPattern{
 		re:   regexp.MustCompile(`\bxox[baprs]-[A-Za-z0-9-]{10,}\b`),
 	},
 	{
-		name: "PEM private key",
-		re:   regexp.MustCompile(`-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----`),
+		name:  "PEM private key",
+		re:    regexp.MustCompile(`-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----`),
+		isPEM: true,
 	},
+}
+
+const minPEMBase64Chars = 40
+
+func isBase64Chunk(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		ok := (c >= 'A' && c <= 'Z') ||
+			(c >= 'a' && c <= 'z') ||
+			(c >= '0' && c <= '9') ||
+			c == '+' || c == '/' || c == '='
+		if !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func hasPEMKeyBody(lines []string, lineIdx int, headerEnd int) bool {
+	total := 0
+	rest := lines[lineIdx][headerEnd:]
+	if endIdx := strings.Index(rest, "-----END "); endIdx >= 0 {
+		rest = rest[:endIdx]
+	}
+	rest = strings.ReplaceAll(rest, `\n`, " ")
+	for _, field := range strings.Fields(rest) {
+		if len(field) >= 16 && isBase64Chunk(field) {
+			total += len(field)
+			if total >= minPEMBase64Chars {
+				return true
+			}
+		}
+	}
+
+	for j := lineIdx + 1; j < len(lines) && j <= lineIdx+100; j++ {
+		trimmed := strings.TrimSpace(lines[j])
+		if strings.Contains(trimmed, "-----END ") {
+			break
+		}
+		if trimmed == "" || strings.HasPrefix(trimmed, "Proc-Type:") || strings.HasPrefix(trimmed, "DEK-Info:") {
+			continue
+		}
+		if !isBase64Chunk(trimmed) {
+			break
+		}
+		total += len(trimmed)
+		if total >= minPEMBase64Chars {
+			return true
+		}
+	}
+	return false
 }
 
 var knownExampleSecrets = map[string]bool{
@@ -68,6 +125,9 @@ func (ARG006) Check(doc Document) []Finding {
 			matched := false
 			for _, loc := range locs {
 				if knownExampleSecrets[line[loc[0]:loc[1]]] {
+					continue
+				}
+				if p.isPEM && !hasPEMKeyBody(doc.Lines, lineIdx, loc[1]) {
 					continue
 				}
 				col := utf8.RuneCountInString(line[:loc[0]]) + 1

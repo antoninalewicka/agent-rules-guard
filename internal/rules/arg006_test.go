@@ -14,6 +14,8 @@ func TestARG006(t *testing.T) {
 	awsSecret := "AKIA" + strings.Repeat("1234", 4)
 	slackSecret := "xoxb-" + strings.Repeat("9", 12) + "-token"
 	pemHeader := "-----BEGIN " + "OPENSSH PRIVATE KEY-----"
+	pemFooter := "-----END " + "OPENSSH PRIVATE KEY-----"
+	pemBody := strings.Repeat("QUJDREVGR0hJSktMTU5P", 3)
 
 	tests := []struct {
 		name      string
@@ -84,12 +86,27 @@ func TestARG006(t *testing.T) {
 			wantCol:   7,
 		},
 		{
-			name:      "PEM private key header",
-			content:   pemHeader + "\n",
-			secret:    pemHeader,
+			name: "placeholder and bare PEM private key headers are ignored",
+			content: pemHeader + "\n...\n" + pemFooter + "\n\n" +
+				"-----BEGIN PRIVATE KEY-----\n<your-private-key>\n-----END PRIVATE KEY-----\n\n" +
+				"Keys start with " + pemHeader + " in docs.\n",
+			wantCount: 0,
+		},
+		{
+			name:      "PEM private key block with base64 body",
+			content:   pemHeader + "\n" + pemBody + "\n" + pemFooter + "\n",
+			secret:    pemBody,
 			wantCount: 1,
 			wantLine:  1,
 			wantCol:   1,
+		},
+		{
+			name:      "single-line escaped PEM private key with base64 body",
+			content:   `KEY="` + pemHeader + `\n` + pemBody + `\n` + pemFooter + `"` + "\n",
+			secret:    pemBody,
+			wantCount: 1,
+			wantLine:  1,
+			wantCol:   6,
 		},
 	}
 

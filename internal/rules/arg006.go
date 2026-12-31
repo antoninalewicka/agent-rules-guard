@@ -52,27 +52,40 @@ var arg006Patterns = []secretPattern{
 	},
 }
 
+var knownExampleSecrets = map[string]bool{
+	"AKIAIOSFODNN7EXAMPLE":                     true,
+	"AKIAI44QH8DHBEXAMPLE":                     true,
+	"wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY": true,
+}
+
 // Check scans doc for hardcoded credentials without including matched secret
 // values in finding messages.
 func (ARG006) Check(doc Document) []Finding {
 	var findings []Finding
 	for lineIdx, line := range doc.Lines {
 		for _, p := range arg006Patterns {
-			loc := p.re.FindStringIndex(line)
-			if loc == nil {
-				continue
+			locs := p.re.FindAllStringIndex(line, -1)
+			matched := false
+			for _, loc := range locs {
+				if knownExampleSecrets[line[loc[0]:loc[1]]] {
+					continue
+				}
+				col := utf8.RuneCountInString(line[:loc[0]]) + 1
+				findings = append(findings, Finding{
+					RuleID:   "ARG006",
+					Severity: SeverityError,
+					File:     doc.Path,
+					Line:     lineIdx + 1,
+					Column:   col,
+					Message:  fmt.Sprintf("hardcoded %s detected", p.name),
+					Hint:     "remove the secret, rotate it if exposed, and reference an environment variable instead",
+				})
+				matched = true
+				break
 			}
-			col := utf8.RuneCountInString(line[:loc[0]]) + 1
-			findings = append(findings, Finding{
-				RuleID:   "ARG006",
-				Severity: SeverityError,
-				File:     doc.Path,
-				Line:     lineIdx + 1,
-				Column:   col,
-				Message:  fmt.Sprintf("hardcoded %s detected", p.name),
-				Hint:     "remove the secret, rotate it if exposed, and reference an environment variable instead",
-			})
-			break
+			if matched {
+				break
+			}
 		}
 	}
 	return findings

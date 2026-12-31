@@ -30,6 +30,20 @@ func TestARG006(t *testing.T) {
 			wantCount: 0,
 		},
 		{
+			name: "official AWS documentation example keys are ignored",
+			content: "AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE\n" +
+				"AWS_BACKUP_KEY=AKIAI44QH8DHBEXAMPLE\n",
+			wantCount: 0,
+		},
+		{
+			name:      "real AWS key on same line as doc example key is still flagged",
+			content:   "example=AKIAIOSFODNN7EXAMPLE real=" + awsSecret + "\n",
+			secret:    awsSecret,
+			wantCount: 1,
+			wantLine:  1,
+			wantCol:   35,
+		},
+		{
 			name:      "GitHub classic PAT",
 			content:   "token=" + ghpSecret + "\n",
 			secret:    ghpSecret,

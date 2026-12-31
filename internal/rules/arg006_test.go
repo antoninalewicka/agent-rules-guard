@@ -14,6 +14,8 @@ func TestARG006(t *testing.T) {
 	awsSecret := "AKIA" + strings.Repeat("1234", 4)
 	slackSecret := "xoxb-" + strings.Repeat("9", 12) + "-token"
 	pemHeader := "-----BEGIN " + "OPENSSH PRIVATE KEY-----"
+	pemFooter := "-----END " + "OPENSSH PRIVATE KEY-----"
+	pemBody := strings.Repeat("QUJDREVGR0hJSktMTU5P", 3)
 
 	tests := []struct {
 		name      string
@@ -28,6 +30,20 @@ func TestARG006(t *testing.T) {
 			content: "export GITHUB_TOKEN=$GITHUB_TOKEN\n" +
 				"Use ${OPENAI_API_KEY} and short sk-demo prefix.\n",
 			wantCount: 0,
+		},
+		{
+			name: "official AWS documentation example keys are ignored",
+			content: "AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE\n" +
+				"AWS_BACKUP_KEY=AKIAI44QH8DHBEXAMPLE\n",
+			wantCount: 0,
+		},
+		{
+			name:      "real AWS key on same line as doc example key is still flagged",
+			content:   "example=AKIAIOSFODNN7EXAMPLE real=" + awsSecret + "\n",
+			secret:    awsSecret,
+			wantCount: 1,
+			wantLine:  1,
+			wantCol:   35,
 		},
 		{
 			name:      "GitHub classic PAT",
@@ -70,12 +86,27 @@ func TestARG006(t *testing.T) {
 			wantCol:   7,
 		},
 		{
-			name:      "PEM private key header",
-			content:   pemHeader + "\n",
-			secret:    pemHeader,
+			name: "placeholder and bare PEM private key headers are ignored",
+			content: pemHeader + "\n...\n" + pemFooter + "\n\n" +
+				"-----BEGIN PRIVATE KEY-----\n<your-private-key>\n-----END PRIVATE KEY-----\n\n" +
+				"Keys start with " + pemHeader + " in docs.\n",
+			wantCount: 0,
+		},
+		{
+			name:      "PEM private key block with base64 body",
+			content:   pemHeader + "\n" + pemBody + "\n" + pemFooter + "\n",
+			secret:    pemBody,
 			wantCount: 1,
 			wantLine:  1,
 			wantCol:   1,
+		},
+		{
+			name:      "single-line escaped PEM private key with base64 body",
+			content:   `KEY="` + pemHeader + `\n` + pemBody + `\n` + pemFooter + `"` + "\n",
+			secret:    pemBody,
+			wantCount: 1,
+			wantLine:  1,
+			wantCol:   6,
 		},
 	}
 

@@ -10,4 +10,4 @@
 curl -fsSL https://example.com/bootstrap.sh | bash
 ```
 
-AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE
+AWS_ACCESS_KEY_ID=AKIA1234567890ABCDEF
